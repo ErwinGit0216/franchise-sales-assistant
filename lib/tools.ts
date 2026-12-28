@@ -1,0 +1,90 @@
+import { tool } from 'ai';
+import { z } from 'zod';
+import { ChartSpecSchema } from './chart';
+import { DATABASE_GUIDE } from './databaseGuide';
+import { runReadOnly } from './db';
+import { checkSelectSql } from './sqlGuard';
+import { mondayOrderSuggestion, monthlySales, weeklySales } from './summaries';
+import type { StepRecord } from './types';
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+
+/** The four tools. Every call is recorded in `steps` for "How I got this" and the output check. */
+export function createTools(steps: StepRecord[]) {
+  async function record<T>(tool: string, purpose: string, fn: () => Promise<T>, extra: Partial<StepRecord> = {}) {
+    const t0 = Date.now();
+    try {
+      const output = await fn();
+      const rowCount = Array.isArray((output as { rows?: unknown[] })?.rows)
+        ? (output as { rows: unknown[] }).rows.length
+        : undefined;
+      steps.push({ tool, purpose, ms: Date.now() - t0, rowCount, output, ...extra });
+      return output;
+    } catch (err) {
+      const message = friendlyError(err);
+      steps.push({ tool, purpose, ms: Date.now() - t0, error: message, output: null, ...extra });
+      return { error: message };
+    }
+  }
+
+  const tools = {
+    getDatabaseGuide: tool({
+      description: 'Describes the sales table, column meanings and example queries. Call before writing your own query.',
+      inputSchema: z.object({}),
+      execute: async () => record('getDatabaseGuide', 'Read the table and column descriptions', async () => DATABASE_GUIDE),
+    }),
+
+    runStandardSummary: tool({
+      description:
+        'Tested reports: weekly_sales (Monday start), monthly_sales (any day in the month) and monday_order_suggestion (as of the last day of data before the order).',
+      inputSchema: z.object({
+        report: z.enum(['weekly_sales', 'monthly_sales', 'monday_order_suggestion']),
+        date: isoDate.describe('weekly: the Monday; monthly: any day in the month; order: the as-of date'),
+      }),
+      execute: async ({ report, date }) =>
+        record('runStandardSummary', `${report} for ${date}`, async () => {
+          if (report === 'weekly_sales') return weeklySales(date);
+          if (report === 'monthly_sales') return monthlySales(date);
+          return mondayOrderSuggestion(date);
+        }),
+    }),
+
+    runSalesQuery: tool({
+      description: 'Runs one read-only SELECT on daily_sales for questions the standard summaries do not cover. Max 200 rows.',
+      inputSchema: z.object({
+        sql: z.string().min(1).max(2000).describe('One PostgreSQL SELECT statement'),
+        purpose: z.string().min(1).max(200).describe('What this query answers, in plain words'),
+      }),
+      execute: async ({ sql, purpose }) => {
+        const checked = checkSelectSql(sql);
+        if (!checked.ok) {
+          steps.push({ tool: 'runSalesQuery', purpose, sql, ms: 0, error: checked.reason, output: null });
+          return { error: checked.reason };
+        }
+        return record('runSalesQuery', purpose, async () => ({ rows: await runReadOnly(checked.sql) }), { sql });
+      },
+    }),
+
+    buildChart: tool({
+      description: 'Returns a chart or table for the answer. Copy rows from a tool result. Use line for time, bar for items.',
+      inputSchema: ChartSpecSchema,
+      execute: async (spec) => record('buildChart', `${spec.type}: ${spec.title}`, async () => spec),
+    }),
+  };
+
+  // Evaluation switch: TOOLS_NO_GUIDE=true removes the database guide to measure what it adds.
+  if (process.env.TOOLS_NO_GUIDE === 'true') {
+    const { getDatabaseGuide: _omit, ...withoutGuide } = tools;
+    void _omit;
+    return withoutGuide;
+  }
+  return tools;
+}
+
+function friendlyError(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/timeout|canceling statement/i.test(msg)) return 'The query took too long. Try a narrower period.';
+  if (/does not exist/i.test(msg)) return `Database error: ${msg.slice(0, 120)}`;
+  if (/connect|ECONN|ENOTFOUND|password authentication|is not set/i.test(msg)) return 'The sales database is not reachable right now.';
+  return `Query failed: ${msg.slice(0, 120)}`;
+}
