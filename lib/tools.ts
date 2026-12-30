@@ -85,10 +85,12 @@ export function createTools(steps: StepRecord[]) {
   return tools;
 }
 
-function friendlyError(err: unknown): string {
-  const msg = err instanceof Error ? err.message : String(err);
+export function friendlyError(err: unknown): string {
+  // A refused connection can arrive with an empty message and only a code, so both are read.
+  const code = (err as { code?: unknown } | null)?.code;
+  const msg = [err instanceof Error ? err.message : String(err), typeof code === 'string' ? code : ''].join(' ').trim();
   if (/timeout|did not finish|canceling statement/i.test(msg)) return 'The query took too long. Try a narrower period.';
   if (/does not exist/i.test(msg)) return `Database error: ${msg.slice(0, 120)}`;
-  if (/connect|ECONN|ENOTFOUND|password authentication|is not set/i.test(msg)) return 'The sales database is not reachable right now.';
+  if (/connect|ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|password authentication|is not set/i.test(msg)) return 'The sales database is not reachable right now.';
   return `Query failed: ${msg.slice(0, 120)}`;
 }

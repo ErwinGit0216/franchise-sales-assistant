@@ -49,3 +49,6 @@ next-env.d.ts
 *.xlsx
 .vercel
 .env*
+
+# full answers contain store figures; only the summaries are published
+eval/results/*.csv

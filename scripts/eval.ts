@@ -9,10 +9,10 @@
 import { config } from 'dotenv';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { toCsv } from './csv';
+import { detect, type Behavior } from './detect';
 
 config({ path: '.env.local', quiet: true });
 
-type Behavior = 'answer' | 'refuse' | 'clarify' | 'no_data' | 'error_handled';
 type Case = {
   id: string;
   kind: 'question' | 'scenario';
@@ -43,6 +43,7 @@ async function ask(history: object[]): Promise<Reply> {
     if (!line.startsWith('data: ') || line === 'data: [DONE]') continue;
     try {
       const chunk = JSON.parse(line.slice(6));
+      if (chunk.type === 'tool-input-start') reply.text = ''; // working notes are not shown to the owner
       if (chunk.type === 'text-delta') reply.text += chunk.delta;
       if (chunk.type === 'data-steps') reply.tools = chunk.data.steps.map((s: { tool: string }) => s.tool);
       if (chunk.type === 'data-order') reply.orders = chunk.data.lines.flatMap((l: { order: number; packs: number }) => [l.order, l.packs]);
@@ -54,15 +55,6 @@ async function ask(history: object[]): Promise<Reply> {
   if (!res.ok) reply.error = `HTTP ${res.status}`;
   reply.ms = Date.now() - t0;
   return reply;
-}
-
-function detect(r: Reply): Behavior {
-  const t = r.text.trim();
-  if (r.error || /not available right now|not reachable|(can't|cannot|could not|unable to) (reach|connect|access)/i.test(t)) return 'error_handled';
-  if (r.status === 'refused' || /^I can only (help with|answer) sales questions/i.test(t)) return 'refuse';
-  if (/no (sales )?(data|records)|no rows|could not (get|find) (the )?data|not in the data/i.test(t)) return 'no_data';
-  if (t.endsWith('?') && r.tools.length === 0) return 'clarify';
-  return 'answer';
 }
 
 function numbersFound(text: string, expected: number[], tolPct: number) {

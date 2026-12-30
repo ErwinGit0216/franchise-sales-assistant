@@ -66,10 +66,13 @@ export default function Home() {
       {messages.map((m) => {
         const steps = m.parts.find((p) => p.type === 'data-steps');
         const check = m.parts.find((p) => p.type === 'data-check');
+        const lastTool = m.parts.findLastIndex((p) => isToolUIPart(p));
         const statusPart = m.parts.find((p) => p.type === 'data-status');
         return (
           <article key={m.id} className={m.role === 'user' ? 'self-end rounded bg-[#1F4E9E] px-3 py-2 text-white' : 'rounded bg-white p-3 shadow-sm'}>
             {m.parts.map((p, i) => {
+              // Text before the last tool call is a working note, not the answer.
+              if (p.type === 'text' && i < lastTool) return null;
               if (p.type === 'text') return <p key={i} className="whitespace-pre-wrap">{plain(p.text)}</p>;
               if (p.type === 'data-order') return <OrderTable key={i} order={p.data} />;
               if (p.type === 'data-chart') return <ChartView key={i} spec={p.data} />;
