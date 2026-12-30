@@ -46,3 +46,6 @@ next-env.d.ts
 
 # downloaded zips never go to GitHub
 *.zip
+*.xlsx
+.vercel
+.env*
