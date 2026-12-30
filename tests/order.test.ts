@@ -1,19 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { suggestOrder } from '../lib/order';
+import { coverDays, suggestOrder } from '../lib/order';
+
+const row = (item: string, used: number, onHand: number, days = 28) => ({ item, used, onHand, days, onHandDate: '2026-12-28' });
 
 describe('suggestOrder', () => {
-  it('matches the worked example: 40 a day -> 460', () => {
-    const [line] = suggestOrder([{ item: 'Plain Waffle', units: 40 * 28 }], 28);
-    expect(line).toEqual({ item: 'Plain Waffle', avgPerDay: 40, needForCover: 400, suggested: 460 });
+  it('matches the worked example: 40 used a day, 120 on hand -> order 340, or 17 packs of 20', () => {
+    const [line] = suggestOrder([row('Famous Wrappers', 40 * 28, 120)], 10);
+    expect(line).toMatchObject({ unit: 'pc', usedPerDay: 40, needed: 460, onHand: 120, order: 340, packs: 17, packSize: 20 });
   });
-  it('rounds up', () => {
-    expect(suggestOrder([{ item: 'Ube', units: 100 }], 28)[0].suggested).toBe(42); // 3.57 x 10 x 1.15 = 41.07
+  it('rounds up, also with part units', () => {
+    expect(suggestOrder([row('Mayonnaise', 7, 2.5)], 10)[0]).toMatchObject({ needed: 3, order: 1, packs: 1 }); // 2.88 -> 3; 0.5 -> 1
   });
-  it('uses the days that have data', () => {
-    expect(suggestOrder([{ item: 'Ube', units: 140 }], 14)[0].avgPerDay).toBe(10);
+  it('never orders below zero when there is enough stock', () => {
+    expect(suggestOrder([row('Hot Cups', 12 * 28, 150)], 10)[0]).toMatchObject({ needed: 138, order: 0, packs: 0 });
   });
-  it('returns nothing when there is no data', () => {
-    expect(suggestOrder([{ item: 'Ube', units: 50 }], 0)).toEqual([]);
-    expect(suggestOrder([{ item: 'Ube', units: 0 }], 28)).toEqual([]);
+  it('averages over the days each item was counted, and puts the most urgent item first', () => {
+    const r = suggestOrder([row('Hazelnut', 1400, 1000, 14), row('Caramel', 1400, 0, 14)], 10);
+    expect(r.map((l) => l.item)).toEqual(['Caramel', 'Hazelnut']);
+    expect(r[0].usedPerDay).toBe(100);
+  });
+  it('leaves out items bought locally and items with no data', () => {
+    expect(suggestOrder([row('Banana', 280, 1), row('Egg', 100, 1), row('Chocolate', 50, 1, 0)], 10)).toEqual([]);
+  });
+  it('uses 10 cover days unless a sensible number is set', () => {
+    expect([undefined, '', '12', '0', 'abc', '99'].map((v) => coverDays(v ?? ''))).toEqual([10, 10, 12, 10, 10, 10]);
   });
 });

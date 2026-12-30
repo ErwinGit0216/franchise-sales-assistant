@@ -16,6 +16,7 @@ export function checkSelectSql(raw: string): SqlCheck {
   if (FORBIDDEN.test(sql)) return { ok: false, reason: 'The query uses a command that is not allowed.' };
   if (SYSTEM_TABLES.test(sql)) return { ok: false, reason: 'System tables are not available.' };
   if (!/\bdaily_sales\b/i.test(sql)) return { ok: false, reason: 'Queries must read from daily_sales.' };
+  if (/\bdaily_inventory\b/i.test(sql)) return { ok: false, reason: 'Inventory is only used by the Monday order suggestion.' };
   sql = `select * from (${sql}) as q limit ${ROW_LIMIT}`;
   return { ok: true, sql };
 }

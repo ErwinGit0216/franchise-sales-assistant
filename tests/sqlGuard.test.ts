@@ -3,7 +3,7 @@ import { checkSelectSql } from '../lib/sqlGuard';
 
 describe('checkSelectSql', () => {
   it('allows a normal SELECT and adds a row limit', () => {
-    const r = checkSelectSql('select item, sum(net_sales) from daily_sales group by item;');
+    const r = checkSelectSql('select item, sum(gross_sales) from daily_sales group by item;');
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.sql).toMatch(/limit 200$/);
   });
@@ -18,6 +18,7 @@ describe('checkSelectSql', () => {
     'select * from daily_sales -- comment',
     'select pg_sleep(10) from daily_sales',
     'select * from app_meta',
+    'select s.item, i.on_hand from daily_sales s join daily_inventory i on i.item = s.item',
     '',
   ])('blocks: %s', (sql) => {
     expect(checkSelectSql(sql).ok).toBe(false);

@@ -1,12 +1,13 @@
 import { Redis } from '@upstash/redis';
 import { createHash } from 'node:crypto';
 import type { ChartSpec } from './chart';
+import type { MondayOrder } from './summaries';
 import type { PublicStep } from './types';
 
 /** Exact-match response cache for first questions in a chat.
  *  Key = data version + setup (model, prompt, guide) + normalized question.
  *  Re-importing data or changing a prompt therefore never returns an old answer. TTL 7 days. */
-export type CachedAnswer = { text: string; chart?: ChartSpec; steps: PublicStep[] };
+export type CachedAnswer = { text: string; chart?: ChartSpec; order?: MondayOrder; steps: PublicStep[] };
 
 const TTL_SECONDS = 60 * 60 * 24 * 7;
 let redis: Redis | null | undefined;

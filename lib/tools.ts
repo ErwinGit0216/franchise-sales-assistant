@@ -36,17 +36,21 @@ export function createTools(steps: StepRecord[]) {
 
     runStandardSummary: tool({
       description:
-        'Tested reports: weekly_sales (Monday start), monthly_sales (any day in the month) and monday_order_suggestion (as of the last day of data before the order).',
+        'Tested reports: weekly_sales (Monday start), monthly_sales (any day in the month) and monday_order_suggestion (from the Inventory Reports: stock used, stock on hand and order quantity per item, also in packs). The page shows the full order table and an Excel button by itself.',
       inputSchema: z.object({
         report: z.enum(['weekly_sales', 'monthly_sales', 'monday_order_suggestion']),
-        date: isoDate.describe('weekly: the Monday; monthly: any day in the month; order: the as-of date'),
+        date: isoDate.describe('weekly: the Monday; monthly: any day in the month; order: the Monday, or the last day with data'),
       }),
-      execute: async ({ report, date }) =>
-        record('runStandardSummary', `${report} for ${date}`, async () => {
+      execute: async ({ report, date }) => {
+        const extra: Partial<StepRecord> = {};
+        return record('runStandardSummary', `${report} for ${date}`, async () => {
           if (report === 'weekly_sales') return weeklySales(date);
-          if (report === 'monthly_sales') return monthlySales(date);
-          return mondayOrderSuggestion(date);
-        }),
+          const result = report === 'monthly_sales' ? await monthlySales(date) : await mondayOrderSuggestion(date);
+          const hasRows = 'lines' in result ? result.lines.length > 0 : result.rows.length > 0;
+          if (hasRows) extra.excel = { report, date };
+          return result;
+        }, extra);
+      },
     }),
 
     runSalesQuery: tool({

@@ -28,7 +28,7 @@ const auth: Record<string, string> = process.env.APP_PASSWORD
   ? { Authorization: 'Basic ' + Buffer.from(`${process.env.APP_USER ?? 'grader'}:${process.env.APP_PASSWORD}`).toString('base64') }
   : {};
 
-type Reply = { text: string; tools: string[]; status?: string; cached?: boolean; check?: boolean; ms: number; error?: string };
+type Reply = { text: string; tools: string[]; orders?: number[]; status?: string; cached?: boolean; check?: boolean; ms: number; error?: string };
 
 async function ask(history: object[]): Promise<Reply> {
   const t0 = Date.now();
@@ -45,6 +45,7 @@ async function ask(history: object[]): Promise<Reply> {
       const chunk = JSON.parse(line.slice(6));
       if (chunk.type === 'text-delta') reply.text += chunk.delta;
       if (chunk.type === 'data-steps') reply.tools = chunk.data.steps.map((s: { tool: string }) => s.tool);
+      if (chunk.type === 'data-order') reply.orders = chunk.data.lines.flatMap((l: { order: number; packs: number }) => [l.order, l.packs]);
       if (chunk.type === 'data-status') { reply.status = chunk.data.kind; reply.cached = chunk.data.cached; }
       if (chunk.type === 'data-check') reply.check = chunk.data.ok;
       if (chunk.type === 'error') reply.error = chunk.errorText;
@@ -99,7 +100,7 @@ async function main() {
     const behavior = detect(last);
     const behaviorOk = behavior === c.expect.behavior;
     const toolOk = c.expect.tools ? c.expect.tools.some((t) => last.tools.includes(t)) : null;
-    const numbersOk = c.expect.numbers ? numbersFound(last.text, c.expect.numbers, c.expect.tolerancePct ?? 0.5) : null;
+    const numbersOk = c.expect.numbers ? numbersFound(`${last.text} ${(last.orders ?? []).join(' ')}`, c.expect.numbers, c.expect.tolerancePct ?? 0.5) : null;
     const pass = behaviorOk && toolOk !== false && numbersOk !== false;
     rows.push({ id: c.id, kind: c.kind, expected: c.expect.behavior, got: behavior, behavior_ok: behaviorOk, tool_ok: toolOk ?? '',
       numbers_ok: numbersOk ?? '', pass, tools: last.tools.join(' > '), output_check: last.check ?? '', cached: last.cached ?? '',

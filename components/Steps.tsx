@@ -14,7 +14,7 @@ export function Steps({ steps, check, cached, ms }: { steps: PublicStep[]; check
         How I got this ({steps.length} step{steps.length === 1 ? '' : 's'}
         {cached ? ', from cache' : ''}
         {ms !== undefined ? `, ${(ms / 1000).toFixed(1)} s` : ''})
-        {check && (check.ok ? ' · numbers checked ✓' : ' · ⚠ please verify these numbers')}
+        {check && (check.ok ? (check.hasData ? ' · numbers checked ✓' : '') : ' · ⚠ please verify these numbers')}
       </summary>
       <ol className="mt-2 list-decimal space-y-2 pl-5">
         {steps.map((s, i) => (

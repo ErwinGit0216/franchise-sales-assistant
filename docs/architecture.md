@@ -9,7 +9,10 @@
 | Chat route | app/api/chat/route.ts | Input check, cache, agent loop, output check, logging |
 | Tools | lib/tools.ts | Database guide, standard summaries, sales query, chart builder |
 | Safety | lib/guardrails.ts, lib/sqlGuard.ts | Input check, output check, SELECT-only check |
-| Data | lib/db.ts, lib/summaries.ts, sql/schema.sql | Read-only queries on Supabase |
+| Data | lib/db.ts, lib/summaries.ts, lib/order.ts, sql/schema.sql | Read-only queries on Supabase; order formula |
+| Excel files | lib/excel.ts, app/api/export/route.ts | Monday order and monthly report, read again from the database |
+| Fixed item lists | lib/items.ts | The 108 menu rows with prices, and the stock items with real pack sizes |
+| Photo reading | scripts/extract.ts, scripts/csv.ts | Reads the report photos once, then checks the arithmetic of every page before a person reviews it |
 | Cache | lib/cache.ts | Upstash Redis, keyed by data version and question |
 | Password | proxy.ts | HTTP Basic login for graders |
 

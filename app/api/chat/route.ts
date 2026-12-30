@@ -19,7 +19,9 @@ import { DATABASE_GUIDE } from '@/lib/databaseGuide';
 import { getDataVersion } from '@/lib/db';
 import { checkInput, checkOutputNumbers } from '@/lib/guardrails';
 import { logEvent, redact } from '@/lib/log';
+import { coverDays } from '@/lib/order';
 import { getSystemPrompt } from '@/lib/prompts';
+import type { MondayOrder } from '@/lib/summaries';
 import { createTools } from '@/lib/tools';
 import type { AppUIMessage, PublicStep, StepRecord } from '@/lib/types';
 
@@ -27,7 +29,7 @@ export const maxDuration = 60;
 
 const MODEL = process.env.ANTHROPIC_MODEL ?? 'claude-opus-5-5';
 const MAX_STEPS = 6;
-const SETUP = () => JSON.stringify([MODEL, getSystemPrompt(), DATABASE_GUIDE, process.env.TOOLS_NO_GUIDE]);
+const SETUP = () => JSON.stringify([MODEL, getSystemPrompt(), DATABASE_GUIDE, process.env.TOOLS_NO_GUIDE, coverDays()]);
 const NO_ANSWER = 'Sorry, I could not finish this answer. Please try a simpler question, such as one month or one item.';
 
 // Tracing: only when LANGSMITH_TRACING=true and a key is set.
@@ -93,11 +95,13 @@ export async function POST(req: Request) {
             writer.write({ type: 'text-end', id });
           }
           const publicSteps = steps.map(toPublic);
+          const order = lastOrder(steps);
+          if (order) writer.write({ type: 'data-order', data: order });
           if (chart) writer.write({ type: 'data-chart', data: chart });
           writer.write({ type: 'data-steps', data: { steps: publicSteps } });
-          writer.write({ type: 'data-check', data: check });
+          writer.write({ type: 'data-check', data: { ...check, hasData: steps.some((s) => (s.tool === 'runStandardSummary' || s.tool === 'runSalesQuery') && !s.error) } });
           writer.write({ type: 'data-status', data: { kind: 'answer', cached: false, ms: Date.now() - started } });
-          if (key && text.trim() && check.ok && sources.length > 0 && steps.every((s) => !s.error)) await cacheSet(key, { text, chart, steps: publicSteps });
+          if (key && text.trim() && check.ok && sources.length > 0 && steps.every((s) => !s.error)) await cacheSet(key, { text, chart, order, steps: publicSteps });
           logEvent({
             requestId,
             event: 'answer',
@@ -136,6 +140,7 @@ function replay(answer: CachedAnswer, kind: 'answer' | 'refused', cached: boolea
       writer.write({ type: 'text-start', id });
       writer.write({ type: 'text-delta', id, delta: answer.text });
       writer.write({ type: 'text-end', id });
+      if (answer.order) writer.write({ type: 'data-order', data: answer.order });
       if (answer.chart) writer.write({ type: 'data-chart', data: answer.chart });
       writer.write({ type: 'data-steps', data: { steps: answer.steps } });
       writer.write({ type: 'data-status', data: { kind, cached, ms: Date.now() - started } });
@@ -162,6 +167,12 @@ function lastChart(steps: StepRecord[]): ChartSpec | undefined {
   return s?.output as ChartSpec | undefined;
 }
 
+/** The order table is sent from the tool result, so the AI never has to copy it. */
+function lastOrder(steps: StepRecord[]): MondayOrder | undefined {
+  const s = [...steps].reverse().find((x) => x.excel?.report === 'monday_order_suggestion');
+  return s?.output as MondayOrder | undefined;
+}
+
 function toPublic(s: StepRecord): PublicStep {
-  return { tool: s.tool, purpose: s.purpose, sql: s.sql, rowCount: s.rowCount, ms: s.ms, error: s.error };
+  return { tool: s.tool, purpose: s.purpose, sql: s.sql, rowCount: s.rowCount, ms: s.ms, error: s.error, excel: s.excel };
 }

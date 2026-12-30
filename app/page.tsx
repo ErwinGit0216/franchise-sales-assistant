@@ -4,6 +4,7 @@ import { useChat } from '@ai-sdk/react';
 import { getToolName, isToolUIPart } from 'ai';
 import { useState } from 'react';
 import { ChartView } from '@/components/ChartView';
+import { ExcelButtons, OrderTable } from '@/components/Reports';
 import { Steps } from '@/components/Steps';
 import type { AppUIMessage } from '@/lib/types';
 
@@ -16,7 +17,7 @@ const EXAMPLES = [
 
 const LIVE: Record<string, string> = {
   getDatabaseGuide: 'Reading the database guide',
-  runStandardSummary: 'Running a standard summary',
+  runStandardSummary: 'Running a tested report',
   runSalesQuery: 'Querying sales',
   buildChart: 'Building the chart',
 };
@@ -67,6 +68,7 @@ export default function Home() {
           <article key={m.id} className={m.role === 'user' ? 'self-end rounded bg-[#1F4E9E] px-3 py-2 text-white' : 'rounded bg-white p-3 shadow-sm'}>
             {m.parts.map((p, i) => {
               if (p.type === 'text') return <p key={i} className="whitespace-pre-wrap">{p.text}</p>;
+              if (p.type === 'data-order') return <OrderTable key={i} order={p.data} />;
               if (p.type === 'data-chart') return <ChartView key={i} spec={p.data} />;
               if (isToolUIPart(p) && p.state !== 'output-available' && p.state !== 'output-error')
                 return (
@@ -76,6 +78,7 @@ export default function Home() {
                 );
               return null;
             })}
+            {steps && <ExcelButtons steps={steps.data.steps} />}
             {steps && (
               <Steps
                 steps={steps.data.steps}
