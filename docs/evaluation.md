@@ -30,11 +30,19 @@ The two prompts are compared in [prompt-comparison.md](prompt-comparison.md).
 ## After the improvement
 <!-- paste eval/results/improved-*.md -->
 
-## With and without the tools
-| Setup | Known-answer accuracy |
-|---|---|
-| With database guide | |
-| Without database guide | |
+## With and without the database guide
+Same 20 questions, model, prompt and data (practice runs, 31 December 2026). The guide is the tool that explains each table and column to the agent.
+
+| Check | With the guide | Without the guide |
+|---|---|---|
+| Correct answers | 20 of 20 | 18 of 20 |
+| Average time per answer | 8.0 seconds | 9.6 seconds |
+
+**What failed without it:** Q11 (slowest day in November) and Q16 (share of the best-selling flavor). In both, the agent wrote its own query twice, both attempts failed, and it said so. It gave no invented figure.
+
+**What it means:** the standard reports answer many questions without the guide. The guide matters when the agent has to write its own query. Without it, several other questions also needed two to four attempts, although they ended with the right answer.
+
+**Limit:** one run per setup, and answers vary between runs.
 
 ## Interpretation
 <!-- What the results say about usefulness, reliability and limits. One important insight. -->
