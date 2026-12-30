@@ -7,7 +7,7 @@
  * Numbers are compared as values with a tolerance, not as text (lesson from Week 16).
  */
 import { config } from 'dotenv';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { toCsv } from './csv';
 import { detect, type Behavior } from './detect';
 
@@ -17,18 +17,19 @@ type Case = {
   id: string;
   kind: 'question' | 'scenario';
   turns: string[];
-  expect: { behavior: Behavior; tools?: string[]; numbers?: number[]; tolerancePct?: number };
+  expect: { behavior: Behavior; tools?: string[]; numbers?: number[]; tolerancePct?: number; words?: string[]; packs?: Record<string, number> };
   manual?: boolean; // needs a special setup, so it only runs with --only
   note?: string;
 };
 
+const ANSWERS = 'data/answers.json';
 const BASE = process.env.EVAL_BASE_URL ?? 'http://localhost:3000';
 const label = process.argv.includes('--label') ? process.argv[process.argv.indexOf('--label') + 1] : 'run';
 const auth: Record<string, string> = process.env.APP_PASSWORD
   ? { Authorization: 'Basic ' + Buffer.from(`${process.env.APP_USER ?? 'grader'}:${process.env.APP_PASSWORD}`).toString('base64') }
   : {};
 
-type Reply = { text: string; tools: string[]; orders?: number[]; status?: string; cached?: boolean; check?: boolean; ms: number; error?: string };
+type Reply = { text: string; tools: string[]; packs?: Record<string, number>; status?: string; cached?: boolean; check?: boolean; ms: number; error?: string };
 
 async function ask(history: object[]): Promise<Reply> {
   const t0 = Date.now();
@@ -46,7 +47,7 @@ async function ask(history: object[]): Promise<Reply> {
       if (chunk.type === 'tool-input-start') reply.text = ''; // working notes are not shown to the owner
       if (chunk.type === 'text-delta') reply.text += chunk.delta;
       if (chunk.type === 'data-steps') reply.tools = chunk.data.steps.map((s: { tool: string }) => s.tool);
-      if (chunk.type === 'data-order') reply.orders = chunk.data.lines.flatMap((l: { order: number; packs: number }) => [l.order, l.packs]);
+      if (chunk.type === 'data-order') reply.packs = Object.fromEntries(chunk.data.lines.map((l: { item: string; packs: number }) => [l.item, l.packs]));
       if (chunk.type === 'data-status') { reply.status = chunk.data.kind; reply.cached = chunk.data.cached; }
       if (chunk.type === 'data-check') reply.check = chunk.data.ok;
       if (chunk.type === 'error') reply.error = chunk.errorText;
@@ -65,10 +66,15 @@ function numbersFound(text: string, expected: number[], tolPct: number) {
 async function main() {
   const all: Case[] = JSON.parse(readFileSync('eval/cases.json', 'utf8'));
   const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1].split(',') : null;
+  // The correct answers hold real store figures, so they stay in the private data folder and are never published.
+  if (existsSync(ANSWERS)) {
+    const answers: Record<string, Partial<Case['expect']>> = JSON.parse(readFileSync(ANSWERS, 'utf8'));
+    for (const c of all) Object.assign(c.expect, answers[c.id]);
+  }
   const cases = all.filter((c) => (only ? only.includes(c.id) : !c.manual));
-  const unfilled = cases.filter((c) => c.kind === 'question' && !c.expect.numbers?.length).map((c) => c.id);
+  const unfilled = cases.filter((c) => c.kind === 'question' && !c.expect.numbers?.length && !c.expect.packs).map((c) => c.id);
   if (unfilled.length) {
-    console.log(`Stopped. Add the expected numbers from your Excel answer key in eval/cases.json for: ${unfilled.join(', ')}`);
+    console.log(`Stopped. Add the expected numbers from your Excel answer key in ${ANSWERS} for: ${unfilled.join(', ')}`);
     process.exit(1);
   }
   const ping = await fetch(BASE, { headers: auth }).catch(() => {
@@ -92,10 +98,12 @@ async function main() {
     const behavior = detect(last);
     const behaviorOk = behavior === c.expect.behavior;
     const toolOk = c.expect.tools ? c.expect.tools.some((t) => last.tools.includes(t)) : null;
-    const numbersOk = c.expect.numbers ? numbersFound(`${last.text} ${(last.orders ?? []).join(' ')}`, c.expect.numbers, c.expect.tolerancePct ?? 0.5) : null;
-    const pass = behaviorOk && toolOk !== false && numbersOk !== false;
+    const numbersOk = c.expect.numbers ? numbersFound(last.text, c.expect.numbers, c.expect.tolerancePct ?? 0.5)
+      : c.expect.packs ? Object.entries(c.expect.packs).every(([item, n]) => last.packs?.[item] === n) : null;
+    const wordsOk = c.expect.words ? c.expect.words.some((w) => last.text.toLowerCase().includes(w.toLowerCase())) : null;
+    const pass = behaviorOk && toolOk !== false && numbersOk !== false && wordsOk !== false;
     rows.push({ id: c.id, kind: c.kind, expected: c.expect.behavior, got: behavior, behavior_ok: behaviorOk, tool_ok: toolOk ?? '',
-      numbers_ok: numbersOk ?? '', pass, tools: last.tools.join(' > '), output_check: last.check ?? '', cached: last.cached ?? '',
+      numbers_ok: numbersOk === null ? '' : numbersOk && wordsOk !== false, pass, tools: last.tools.join(' > '), output_check: last.check ?? '', cached: last.cached ?? '',
       ms: last.ms, answer: last.text.replace(/\s+/g, ' ').slice(0, 300) });
     console.log(`${pass ? 'PASS' : 'FAIL'}  ${c.id}  (${behavior}, ${last.tools.join(' > ') || 'no tools'}, ${last.ms} ms)`);
   }
