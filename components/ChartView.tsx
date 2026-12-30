@@ -42,16 +42,18 @@ export function ChartView({ spec }: { spec: ChartSpec }) {
     );
   }
 
+  // Many bars: draw them sideways so that every item name can be read.
+  const sideways = spec.type === 'bar' && data.length > 5;
   const Chart = spec.type === 'line' ? LineChart : BarChart;
   return (
     <figure className="mt-3">
       <figcaption className="mb-1 text-sm font-semibold">{spec.title}</figcaption>
-      <div className="h-64 w-full">
+      <div className="w-full" style={{ height: sideways ? 90 + data.length * 30 : 256 }}>
         <ResponsiveContainer>
-          <Chart data={data} margin={{ top: 8, right: 16, left: 8, bottom: 8 }}>
+          <Chart data={data} layout={sideways ? 'vertical' : 'horizontal'} margin={{ top: 8, right: 16, left: 8, bottom: 8 }}>
             <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey={spec.xKey} tick={{ fontSize: 12 }} />
-            <YAxis tick={{ fontSize: 12 }} tickFormatter={fmt} />
+            {sideways ? <XAxis type="number" tick={{ fontSize: 12 }} tickFormatter={fmt} /> : <XAxis dataKey={spec.xKey} tick={{ fontSize: 12 }} />}
+            {sideways ? <YAxis type="category" dataKey={spec.xKey} width={170} interval={0} tick={{ fontSize: 12 }} /> : <YAxis tick={{ fontSize: 12 }} tickFormatter={fmt} />}
             <Tooltip formatter={(v) => fmt(v)} />
             <Legend />
             {spec.series.map((s, i) =>

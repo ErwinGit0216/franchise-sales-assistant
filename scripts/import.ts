@@ -11,6 +11,8 @@ import { cleanInventory, cleanRows, parseCsv } from './csv';
 
 config({ path: '.env.local', quiet: true });
 
+/** Sends 200 rows at a time; one by one took minutes over the internet. The store column uses its default, FBW. */
+const chunks = <T,>(rows: T[], size = 200) => Array.from({ length: Math.ceil(rows.length / size) }, (_, i) => rows.slice(i * size, (i + 1) * size));
 const days = (dates: string[]) => [...new Set(dates)];
 
 function stopOnProblems(problems: string[], count: number, file: string) {
@@ -38,10 +40,7 @@ async function main() {
     stopOnProblems(problems, rows.length, file);
     await sql.begin(async (tx) => {
       await tx`delete from daily_inventory where store = 'FBW' and inv_date = any(${days(rows.map((r) => r.inv_date))}::date[])`;
-      for (const r of rows)
-        await tx`
-          insert into daily_inventory (store, inv_date, item, unit, used, on_hand, source_photo)
-          values ('FBW', ${r.inv_date}, ${r.item}, ${r.unit}, ${r.used}, ${r.on_hand}, ${r.source_photo})`;
+      for (const part of chunks(rows)) await tx`insert into daily_inventory ${tx(part, 'inv_date', 'item', 'unit', 'used', 'on_hand', 'source_photo')}`;
       await tx`update app_meta set value = ${String(Date.now())} where key = 'data_version'`;
     });
     const items = await sql`select item, count(*)::int as n from daily_inventory group by item order by n, item`;
@@ -57,10 +56,7 @@ async function main() {
     stopOnProblems(problems, rows.length, file);
     await sql.begin(async (tx) => {
       await tx`delete from daily_sales where store = 'FBW' and sale_date = any(${days(rows.map((r) => r.sale_date))}::date[])`;
-      for (const r of rows)
-        await tx`
-          insert into daily_sales (store, sale_date, code, item, category, qty, panda_qty, unit_price, gross_sales, source_photo)
-          values ('FBW', ${r.sale_date}, ${r.code}, ${r.item}, ${r.category}, ${r.qty}, ${r.panda_qty}, ${r.unit_price}, ${r.gross_sales}, ${r.source_photo})`;
+      for (const part of chunks(rows)) await tx`insert into daily_sales ${tx(part, 'sale_date', 'code', 'item', 'category', 'qty', 'panda_qty', 'unit_price', 'gross_sales', 'source_photo')}`;
       await tx`update app_meta set value = ${String(Date.now())} where key = 'data_version'`;
     });
     const [t] = await sql`select count(*)::int as n, count(distinct sale_date)::int as days from daily_sales`;

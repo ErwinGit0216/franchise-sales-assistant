@@ -22,6 +22,9 @@ const LIVE: Record<string, string> = {
   buildChart: 'Building the chart',
 };
 
+/** Claude sometimes adds ** for bold; show the words without the symbols. */
+const plain = (t: string) => t.replace(/\*\*/g, '');
+
 export default function Home() {
   const [input, setInput] = useState('');
   const { messages, sendMessage, setMessages, status, error, stop } = useChat<AppUIMessage>();
@@ -67,7 +70,7 @@ export default function Home() {
         return (
           <article key={m.id} className={m.role === 'user' ? 'self-end rounded bg-[#1F4E9E] px-3 py-2 text-white' : 'rounded bg-white p-3 shadow-sm'}>
             {m.parts.map((p, i) => {
-              if (p.type === 'text') return <p key={i} className="whitespace-pre-wrap">{p.text}</p>;
+              if (p.type === 'text') return <p key={i} className="whitespace-pre-wrap">{plain(p.text)}</p>;
               if (p.type === 'data-order') return <OrderTable key={i} order={p.data} />;
               if (p.type === 'data-chart') return <ChartView key={i} spec={p.data} />;
               if (isToolUIPart(p) && p.state !== 'output-available' && p.state !== 'output-error')

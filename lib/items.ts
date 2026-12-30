@@ -57,9 +57,10 @@ export const SALES_ITEMS: SalesItem[] = [
 /**
  * Stock items of the Daily Operation Report. packSize = how many units one pack really holds, taken from the store's own
  * arithmetic (it differs from the printed SKU for Famous Mix, Wrappers and Grahams). subSize: units in one "subpack" (one banana is 2 servings).
+ * orderSize: smallest amount seen in the store's own deliveries, where it differs from packSize (cups 15, water 20, garlic dip 10).
  * local: bought from nearby shops with store cash, so it is not part of the franchisor order.
  */
-export type StockItem = { page: 2 | 3; name: string; unit: string; packSize: number; pack: string; subSize?: number; local?: boolean };
+export type StockItem = { page: 2 | 3; name: string; unit: string; packSize: number; pack: string; subSize?: number; orderSize?: number; local?: boolean };
 
 export const STOCK_ITEMS: StockItem[] = [
   { page: 2, name: 'Famous Mix', unit: 'g', packSize: 2000, pack: 'pack' },
@@ -84,7 +85,7 @@ export const STOCK_ITEMS: StockItem[] = [
   { page: 2, name: 'Chicken Ham', unit: 'pc', packSize: 8, pack: 'pack' },
   { page: 2, name: 'Corned Beef', unit: 'g', packSize: 210, pack: 'can' },
   { page: 2, name: 'Spicy Chicken Floss', unit: 'g', packSize: 500, pack: 'pack' },
-  { page: 2, name: 'Garlic Dip Mix', unit: 'sachet', packSize: 1, pack: 'sachet' },
+  { page: 2, name: 'Garlic Dip Mix', unit: 'sachet', packSize: 1, pack: 'pack', orderSize: 10 },
   { page: 2, name: 'Century Tuna', unit: 'g', packSize: 420, pack: 'can' },
   { page: 2, name: 'Mayonnaise', unit: 'gallon', packSize: 1, pack: 'gallon' },
   { page: 2, name: 'Egg', unit: 'pc', packSize: 12, pack: 'tray', local: true },
@@ -96,12 +97,12 @@ export const STOCK_ITEMS: StockItem[] = [
   { page: 3, name: 'Famous Blends Chocolate', unit: 'sachet', packSize: 12, pack: 'pack' },
   { page: 3, name: 'Famous House Blend Drip Coffee', unit: 'sachet', packSize: 20, pack: 'pack' },
   { page: 3, name: 'Famous Sugar Syrup', unit: 'ml', packSize: 4600, pack: 'gallon' },
-  { page: 3, name: 'Hot Cups', unit: 'pc', packSize: 100, pack: 'bundle' },
-  { page: 3, name: 'Hot Cup Lids', unit: 'pc', packSize: 100, pack: 'bundle' },
-  { page: 3, name: 'Cold Cups', unit: 'pc', packSize: 100, pack: 'bundle' },
-  { page: 3, name: 'Cold Cup Lids', unit: 'pc', packSize: 100, pack: 'bundle' },
+  { page: 3, name: 'Hot Cups', unit: 'pc', packSize: 100, pack: 'set', orderSize: 15 },
+  { page: 3, name: 'Hot Cup Lids', unit: 'pc', packSize: 100, pack: 'set', orderSize: 15 },
+  { page: 3, name: 'Cold Cups', unit: 'pc', packSize: 100, pack: 'set', orderSize: 15 },
+  { page: 3, name: 'Cold Cup Lids', unit: 'pc', packSize: 100, pack: 'set', orderSize: 15 },
   { page: 3, name: 'Famous Iced Tea', unit: 'ml', packSize: 200, pack: 'pack' },
-  { page: 3, name: 'Bottled Water', unit: 'pc', packSize: 35, pack: 'case' },
+  { page: 3, name: 'Bottled Water', unit: 'pc', packSize: 35, pack: 'set', orderSize: 20 },
 ];
 
 const key = (s: string) => s.toUpperCase().replace(/[^A-Z0-9&/+]/g, '');

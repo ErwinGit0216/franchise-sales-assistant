@@ -10,6 +10,17 @@ const totals = (rows: Record<string, unknown>[]) => ({
   totalUnits: rows.reduce((s, r) => s + toNum(r.units), 0),
 });
 
+/** First and last day really loaded, optionally within a period, so answers never claim days that are missing. */
+export async function salesDates(from = '1900-01-01', before = '2999-01-01') {
+  const [d] = await db()`
+    select min(sale_date)::text as first, max(sale_date)::text as last, count(distinct sale_date)::int as days
+    from daily_sales where sale_date >= ${from}::date and sale_date < ${before}::date`;
+  return { firstDay: d?.first as string | null, lastDay: d?.last as string | null, daysWithData: toNum(d?.days) };
+}
+
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const monthStart = (iso: string) => `${iso.slice(0, 7)}-01`;
+
 /** Tested, fixed queries. Dates are passed as parameters, never pasted into SQL. */
 export async function weeklySales(weekStart: string) {
   const rows = await db()`
@@ -17,7 +28,7 @@ export async function weeklySales(weekStart: string) {
     from daily_sales
     where sale_date >= ${weekStart}::date and sale_date < ${weekStart}::date + 7
     group by item, category order by sales desc, item`;
-  return { report: 'weekly_sales', weekStart, rows, ...totals(rows) };
+  return { report: 'weekly_sales', weekStart, dataLoaded: await salesDates(weekStart, addDays(weekStart, 7)), rows, ...totals(rows) };
 }
 
 export async function monthlySales(anyDayInMonth: string) {
@@ -26,7 +37,8 @@ export async function monthlySales(anyDayInMonth: string) {
     from daily_sales
     where date_trunc('month', sale_date) = date_trunc('month', ${anyDayInMonth}::date)
     group by item, category order by sales desc, item`;
-  return { report: 'monthly_sales', month: anyDayInMonth.slice(0, 7), rows, ...totals(rows) };
+  const start = monthStart(anyDayInMonth);
+  return { report: 'monthly_sales', month: start.slice(0, 7), dataLoaded: await salesDates(start, monthStart(addDays(start, 32))), rows, ...totals(rows) };
 }
 
 /** One row per day, for the Excel monthly report. */

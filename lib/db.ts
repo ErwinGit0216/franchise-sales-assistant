@@ -8,7 +8,9 @@ export function db(): postgres.Sql {
     const url = process.env.DATABASE_URL_READONLY;
     if (!url) throw new Error('DATABASE_URL_READONLY is not set');
     const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
-    client = postgres(url, { max: 1, prepare: false, idle_timeout: 20, connect_timeout: 10, ssl: local ? false : 'require' });
+    // The agent may run two reports at once. max_pipeline 1 sends them one after the other, because the Supabase
+    // pooler can lose a query that arrives before the previous one has finished. query_timeout (seconds) stops an endless wait.
+    client = postgres(url, { max: 1, max_pipeline: 1, query_timeout: 15, prepare: false, idle_timeout: 20, connect_timeout: 10, ssl: local ? false : 'require' });
   }
   return client;
 }

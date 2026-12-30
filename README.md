@@ -49,6 +49,7 @@ Vercel, deployed with `vercel --prod`. Environment variables are set in Vercel; 
 - One store, two months of sales and one month of inventory. The agent answers sales questions; inventory is used only for the Monday order.
 - Sales are gross sales before discounts. Food Panda units are included at the store's menu price, because the reports do not show Food Panda prices.
 - The number of days an order must last is a setting (`ORDER_COVER_DAYS`, default 10). Eggs and bananas are left out because the store buys them locally.
+- Sales are the sum of the items listed on each report. On some days the store's written total is different because of an addition mistake or an item left off the list.
 - The order suggestion uses a simple average, not a forecast. Stock on hand is as of the last report loaded, and pending deliveries are not known.
 - The output check catches numbers that are not in the query results, but it cannot prove the query itself was right.
 

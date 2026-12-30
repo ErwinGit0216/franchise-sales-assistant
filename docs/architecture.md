@@ -12,7 +12,7 @@
 | Data | lib/db.ts, lib/summaries.ts, lib/order.ts, sql/schema.sql | Read-only queries on Supabase; order formula |
 | Excel files | lib/excel.ts, app/api/export/route.ts | Monday order and monthly report, read again from the database |
 | Fixed item lists | lib/items.ts | The 108 menu rows with prices, and the stock items with real pack sizes |
-| Photo reading | scripts/extract.ts, scripts/csv.ts | Reads the report photos once, then checks the arithmetic of every page before a person reviews it |
+| Photo reading | scripts/extract.ts, scripts/csv.ts | Reads report photos and checks the arithmetic of every page. In the 10-photo test only 2 days matched in full, so the figures loaded now were read page by page in a Claude chat with enlarged photos and checked against the written totals, the waffle counts and the next day's opening stock |
 | Cache | lib/cache.ts | Upstash Redis, keyed by data version and question |
 | Password | proxy.ts | HTTP Basic login for graders |
 

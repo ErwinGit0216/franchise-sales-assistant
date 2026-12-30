@@ -39,6 +39,7 @@ export async function buildExcel(report: ExcelReport, date: string): Promise<{ n
   const byItem: SheetData = [
     [title(`Monthly sales report, ${r.month}`)],
     [text(STORE)],
+    [text(`Sales reports loaded: ${r.dataLoaded.firstDay} to ${r.dataLoaded.lastDay} (${r.dataLoaded.daysWithData} days)`)],
     [text('Gross sales before discounts. Food Panda units are valued at the store menu price.')],
     [],
     ['Item', 'Type', 'Units', 'Gross sales (PHP)', 'Of which Food Panda (PHP)'].map(head),

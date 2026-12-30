@@ -43,3 +43,6 @@ next-env.d.ts
 # project data: photos and extracted files never go to GitHub
 /data/
 !.env.example
+
+# downloaded zips never go to GitHub
+*.zip

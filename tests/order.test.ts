@@ -22,6 +22,9 @@ describe('suggestOrder', () => {
   it('leaves out items bought locally and items with no data', () => {
     expect(suggestOrder([row('Banana', 280, 1), row('Egg', 100, 1), row('Chocolate', 50, 1, 0)], 10)).toEqual([]);
   });
+  it('orders cups in the sets the store really receives, not the printed bundle of 100', () => {
+    expect(suggestOrder([row('Cold Cups', 4 * 28, 33)], 10)[0]).toMatchObject({ needed: 46, order: 13, packs: 1, packSize: 15 });
+  });
   it('uses 10 cover days unless a sensible number is set', () => {
     expect([undefined, '', '12', '0', 'abc', '99'].map((v) => coverDays(v ?? ''))).toEqual([10, 10, 12, 10, 10, 10]);
   });

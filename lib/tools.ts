@@ -4,7 +4,7 @@ import { ChartSpecSchema } from './chart';
 import { DATABASE_GUIDE } from './databaseGuide';
 import { runReadOnly } from './db';
 import { checkSelectSql } from './sqlGuard';
-import { mondayOrderSuggestion, monthlySales, weeklySales } from './summaries';
+import { mondayOrderSuggestion, monthlySales, salesDates, weeklySales } from './summaries';
 import type { StepRecord } from './types';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
@@ -65,7 +65,7 @@ export function createTools(steps: StepRecord[]) {
           steps.push({ tool: 'runSalesQuery', purpose, sql, ms: 0, error: checked.reason, output: null });
           return { error: checked.reason };
         }
-        return record('runSalesQuery', purpose, async () => ({ rows: await runReadOnly(checked.sql) }), { sql });
+        return record('runSalesQuery', purpose, async () => ({ dataLoaded: await salesDates(), rows: await runReadOnly(checked.sql) }), { sql });
       },
     }),
 
@@ -87,7 +87,7 @@ export function createTools(steps: StepRecord[]) {
 
 function friendlyError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
-  if (/timeout|canceling statement/i.test(msg)) return 'The query took too long. Try a narrower period.';
+  if (/timeout|did not finish|canceling statement/i.test(msg)) return 'The query took too long. Try a narrower period.';
   if (/does not exist/i.test(msg)) return `Database error: ${msg.slice(0, 120)}`;
   if (/connect|ECONN|ENOTFOUND|password authentication|is not set/i.test(msg)) return 'The sales database is not reachable right now.';
   return `Query failed: ${msg.slice(0, 120)}`;

@@ -27,7 +27,7 @@ export const DATABASE_GUIDE = {
     units: 'sum(qty)',
     flavor: "An item with category = 'waffle'. Leave out drinks, combos and add-ons when the question is about flavors.",
     week: 'Monday to Sunday',
-    data_range: 'November and December 2026 only',
+    data_range: 'November and December 2026 only. Each query result says which days are loaded (dataLoaded)',
     inventory: 'Not available to queries. For ordering, use the standard summary monday_order_suggestion.',
   },
   examples: [
