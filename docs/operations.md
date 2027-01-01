@@ -8,7 +8,7 @@
 - **Error handling:** bad input, empty results, database and Claude outages return clear messages (see screenshots).
 
 ## Checks to complete before submitting
-- [ ] Repository history scanned for keys (date and result)
+- [x] Repository history scanned for keys: 10 commits, none found (checked 1 January 2027). The login password for graders is stored only in Vercel, so this scan did not include it
 - [ ] Logs reviewed: no keys or personal data (screenshot)
-- [ ] `npx tsx scripts/check-db.ts` shows the app user is read-only (screenshot)
-- [ ] Deployed app asks for a login in an incognito window
+- [x] `npx tsx scripts/check-db.ts` shows the app user is read-only: all six write attempts blocked (checked 1 January 2027)
+- [x] Deployed app asks for a login in a private browser window (checked 1 January 2027)

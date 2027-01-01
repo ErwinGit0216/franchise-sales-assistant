@@ -9,4 +9,4 @@
 | Blaming staff | Refusal rule | Scenario S12 |
 | Privacy | Crew names not stored; logs redacted; password-protected app | operations.md |
 | Irreversible actions | None: the owner makes every decision and places orders | |
-| Third-party processing | Questions and sales figures go to Anthropic, Supabase, Upstash and LangSmith, and the report photos were read with Claude; the owner is told when giving permission | Permission message |
+| Third-party processing | Questions and sales figures go to Anthropic, Supabase, Upstash and LangSmith, and the report photos were read with Claude. I explained to the owner that outside online services, including AI, process the photos and figures, and the owner agreed | Owner's permission |
