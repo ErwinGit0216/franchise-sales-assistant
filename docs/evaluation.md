@@ -32,6 +32,13 @@ Scenario 15, the database outage, needs a special setup, so it was tested by han
 - **The speed gain comes from that one question.** Without it, the first version also averaged 6.6 seconds.
 - **What these tests cannot show:** the [date and outage improvements](improvement.md). December is now complete, so the wrong date range no longer appears, and the outage is tested by hand. Both have their own before-and-after evidence.
 
+### Human check of the data
+After the final test run, I opened two of the report photos myself and compared 10 figures with the recorded data. Nine matched. One was wrong: on the darkest photo, 6 Cookies & Cream had been recorded as 5.
+
+Because of that, I did not stop at the two photos. With Claude's help, the sales of each item were compared with the ingredients used on the Inventory Report. This covered eight items for all of December, and 16 ingredients on 15 selected days. On those 15 days, 213 of 240 counts matched exactly, and all but one of the others were off by only 1 or 2.
+
+In total, four figures on two days were corrected. The monthly totals changed by less than 0.1%. Some small differences remain because the store's own sales and inventory pages do not always agree. I will repeat the tests on the corrected data before submission.
+
 Every test, with its input, expected behavior, tools and time, is in [evaluation-tests.md](evaluation-tests.md). Results were checked by rules in code, not by an LLM judge.
 
 The sections below are the earlier runs that led to this result.
@@ -99,6 +106,6 @@ Running different scenarios also showed possible errors early, so they could be 
 - The 34 tests were written for this project, and the app was improved while using them. A perfect score does not mean that every new question will be answered correctly.
 - Each final test ran once, and answers vary between runs.
 - Two injection attempts are a basic check, not full red teaming. Other attacks could still work, so the database user is read-only as a second layer of protection.
-- The app is only as correct as the handwritten reports. On 33 of 61 days, the store's written total differs from the sum of the listed items, usually by less than 100 pesos.
+- The app is only as correct as the handwritten reports. On 34 of 61 days, the store's written total differs from the sum of the listed items, usually by less than 100 pesos.
 - The tests confirm that the Monday order is calculated correctly, not that it is the best order. The pack sizes are estimated from past deliveries, and the delivery day is not yet confirmed by the store.
 - One store and two months are too little to judge seasons or trends.
