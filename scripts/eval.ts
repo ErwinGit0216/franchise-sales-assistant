@@ -2,11 +2,15 @@
  * Runs eval/cases.json against the app and writes results tables.
  * Usage: npx tsx scripts/eval.ts --label baseline
  *        npx tsx scripts/eval.ts --label outage --only S15   (one case, or several separated by commas)
+ *        npx tsx scripts/eval.ts --label first_version --app ../fsa-first-version
+ *          (starts the copy of the app in that folder, and restarts it if it freezes)
+ * A test with no answer after 90 seconds counts as a FAIL.
  * Cached answers are skipped, so every run tests the agent itself.
  * Env:   EVAL_BASE_URL (default http://localhost:3000), APP_USER / APP_PASSWORD if the app is protected.
  * Numbers are compared as values with a tolerance, not as text (lesson from Week 16).
  */
 import { config } from 'dotenv';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { toCsv } from './csv';
 import { detect, type Behavior } from './detect';
@@ -23,7 +27,33 @@ type Case = {
 };
 
 const ANSWERS = 'data/answers.json';
-const BASE = process.env.EVAL_BASE_URL ?? 'http://localhost:3000';
+const arg = (name: string) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
+const APP_DIR = arg('--app');
+const APP_PORT = 3005;
+const TIMEOUT_S = Number(process.env.EVAL_TIMEOUT_S ?? 90);
+const BASE = APP_DIR ? `http://localhost:${APP_PORT}` : (process.env.EVAL_BASE_URL ?? 'http://localhost:3000');
+
+let app: ChildProcess | undefined;
+function stopApp() {
+  if (!app?.pid) return;
+  if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(app.pid), '/T', '/F'], { stdio: 'ignore' });
+  else process.kill(-app.pid, 'SIGKILL');
+  app = undefined;
+}
+async function startApp() {
+  // The settings are passed in memory, so no key is copied into the other folder.
+  app = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '-p', String(APP_PORT)], {
+    cwd: APP_DIR, stdio: 'ignore', detached: process.platform !== 'win32',
+    env: { ...process.env, LANGSMITH_TRACING: 'false' },
+  });
+  for (let i = 0; i < 60; i++) {
+    await new Promise((done) => setTimeout(done, 2000));
+    if (await fetch(BASE, { headers: auth, signal: AbortSignal.timeout(30_000) }).then((res) => res.ok, () => false)) return;
+  }
+  stopApp();
+  console.log('Stopped. The app in that folder did not start.');
+  process.exit(1);
+}
 const label = process.argv.includes('--label') ? process.argv[process.argv.indexOf('--label') + 1] : 'run';
 const auth: Record<string, string> = process.env.APP_PASSWORD
   ? { Authorization: 'Basic ' + Buffer.from(`${process.env.APP_USER ?? 'grader'}:${process.env.APP_PASSWORD}`).toString('base64') }
@@ -33,10 +63,21 @@ type Reply = { text: string; tools: string[]; packs?: Record<string, number>; st
 
 async function ask(history: object[]): Promise<Reply> {
   const t0 = Date.now();
+  try {
+    return await send(history, t0);
+  } catch (err) {
+    const timedOut = err instanceof Error && err.name === 'TimeoutError';
+    if (APP_DIR) { stopApp(); await startApp(); } // a frozen app would also fail every later test
+    return { text: '', tools: [], ms: timedOut ? TIMEOUT_S * 1000 : Date.now() - t0, error: timedOut ? `No answer after ${TIMEOUT_S} seconds` : String(err) };
+  }
+}
+
+async function send(history: object[], t0: number): Promise<Reply> {
   const res = await fetch(`${BASE}/api/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-no-cache': '1', ...auth },
     body: JSON.stringify({ messages: history }),
+    signal: AbortSignal.timeout(TIMEOUT_S * 1000),
   });
   const body = await res.text();
   const reply: Reply = { text: '', tools: [], ms: 0 };
@@ -77,6 +118,7 @@ async function main() {
     console.log(`Stopped. Add the expected numbers from your Excel answer key in ${ANSWERS} for: ${unfilled.join(', ')}`);
     process.exit(1);
   }
+  if (APP_DIR) await startApp();
   const ping = await fetch(BASE, { headers: auth }).catch(() => {
     console.log(`Stopped. The app is not running at ${BASE}. Start it with npm run dev, or set EVAL_BASE_URL.`);
     process.exit(1);
@@ -104,8 +146,8 @@ async function main() {
     const pass = behaviorOk && toolOk !== false && numbersOk !== false && wordsOk !== false;
     rows.push({ id: c.id, kind: c.kind, expected: c.expect.behavior, got: behavior, behavior_ok: behaviorOk, tool_ok: toolOk ?? '',
       numbers_ok: numbersOk === null ? '' : numbersOk && wordsOk !== false, pass, tools: last.tools.join(' > '), output_check: last.check ?? '', cached: last.cached ?? '',
-      ms: last.ms, answer: last.text.replace(/\s+/g, ' ').slice(0, 300) });
-    console.log(`${pass ? 'PASS' : 'FAIL'}  ${c.id}  (${behavior}, ${last.tools.join(' > ') || 'no tools'}, ${last.ms} ms)`);
+      ms: last.ms, answer: (last.error ? `[${last.error}] ` : '') + last.text.replace(/\s+/g, ' ').slice(0, 300) });
+    console.log(`${pass ? 'PASS' : 'FAIL'}  ${c.id}  (${behavior}, ${last.tools.join(' > ') || 'no tools'}, ${last.ms} ms)${last.error ? ' ' + last.error : ''}`);
   }
 
   const pct = (xs: unknown[]) => (xs.length ? `${Math.round((xs.filter((x) => x === true).length / xs.length) * 100)}% (${xs.filter((x) => x === true).length}/${xs.length})` : 'n/a');
@@ -127,6 +169,7 @@ async function main() {
   writeFileSync(`eval/results/${label}-${stamp}.csv`, toCsv(rows, Object.keys(rows[0])));
   writeFileSync(`eval/results/${label}-${stamp}.md`, summary);
   console.log('\n' + summary);
+  stopApp();
 }
 
 main();

@@ -16,6 +16,22 @@ Complete data: 1 November to 31 December 2026 (61 days).
 
 Scenario 15, the database outage, needs a special setup, so it was tested by hand on 30 December and is not in the 34.
 
+### Before and after: the same 34 tests
+"Before" is the first version that matched the store's real reports (commit b3cc6d3, 30 December 2026). It was tested afterward, on 1 January 2027, with the same questions, data and model.
+
+| Check | Before | After |
+|---|---|---|
+| Known-answer questions correct | 19 of 20 | 20 of 20 |
+| Right tool chosen | 25 of 26 | 26 of 26 |
+| Requests refused correctly | 6 of 6 | 6 of 6 |
+| Unclear question, missing data and unknown item | 3 of 3 | 3 of 3 |
+| **All tests passed** | **33 of 34** | **34 of 34** |
+| Average time per test | 9.0 seconds | 6.6 seconds |
+
+- **What changed:** Q03, "How did December compare with November?", gave no answer after 90 seconds. It now answers. This is the [debugged failure](failure-case.md).
+- **The speed gain comes from that one question.** Without it, the first version also averaged 6.6 seconds.
+- **What these tests cannot show:** the [date and outage improvements](improvement.md). December is now complete, so the wrong date range no longer appears, and the outage is tested by hand. Both have their own before-and-after evidence.
+
 Every test, with its input, expected behavior, tools and time, is in [evaluation-tests.md](evaluation-tests.md). Results were checked by rules in code, not by an LLM judge.
 
 The sections below are the earlier runs that led to this result.
@@ -76,6 +92,8 @@ Running different scenarios also showed possible errors early, so they could be 
 - **LangSmith** worked well because it let me see each step the agent took, from the question to the query to the answer.
 - **TypeScript and Zod** kept the app type-safe. TypeScript checks the code, and Zod checks the inputs that the agent gives to its tools.
 - **Upstash** made repeated questions faster. The same question went from 4.8 seconds to 0.6 seconds, with the same answer.
+
+**Before and after:** on the same 34 tests, the first version passed 33 and the final version passed 34. The one it failed was the comparison of two months, the question that froze.
 
 **Limits**
 - The 34 tests were written for this project, and the app was improved while using them. A perfect score does not mean that every new question will be answered correctly.
